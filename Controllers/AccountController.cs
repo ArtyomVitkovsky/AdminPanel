@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Task_5.Data;
 using Task_5.Models;
@@ -16,10 +17,14 @@ public class AccountController : Controller
 {
     private readonly AppDbContext _db;
     private readonly PasswordHasher<User> _hasher = new();
+    private readonly EmailQueue _emailQueue;
+    private readonly EmailOptions _emailOptions;
 
-    public AccountController(AppDbContext db)
+    public AccountController(AppDbContext db, EmailQueue emailQueue, IOptions<EmailOptions> emailOptions)
     {
         _db = db;
+        _emailQueue = emailQueue;
+        _emailOptions = emailOptions.Value;
     }
 
     [HttpGet]
@@ -55,6 +60,9 @@ public class AccountController : Controller
         try
         {
             await _db.SaveChangesAsync();
+
+            var link = $"{_emailOptions.PublicBaseUrl.TrimEnd('/')}/Account/ConfirmEmail?token={user.VerificationToken}";
+            _emailQueue.Enqueue(EmailTemplates.Confirmation(user.Email, user.Name, link));
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
         {
@@ -142,8 +150,47 @@ public class AccountController : Controller
 
     [HttpGet]
     [AllowAnonymous]
-    public IActionResult ConfirmEmail(string? token)
+    public async Task<IActionResult> ConfirmEmail(string? token)
     {
-        return Content("ConfirmEmail is not implemented yet.");
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return View(new ConfirmEmailViewModel
+            {
+                Message = "Invalid or expired confirmation link.",
+                IsSuccess = false
+            });
+        }
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.VerificationToken == token);
+        if (user is null)
+        {
+            return View(new ConfirmEmailViewModel
+            {
+                Message = "Invalid or expired confirmation link.",
+                IsSuccess = false
+            });
+        }
+
+        user.EmailVerifiedAt ??= DateTime.UtcNow;
+
+        string message;
+        if (user.Status == UserStatus.Blocked)
+        {
+            message = "Your email is confirmed, but your account is blocked.";
+        }
+        else
+        {
+            user.Status = UserStatus.Active;
+            message = "Your email has been confirmed. You can now sign in.";
+        }
+
+        user.VerificationToken = null;
+        await _db.SaveChangesAsync();
+
+        return View(new ConfirmEmailViewModel
+        {
+            Message = message,
+            IsSuccess = user.Status != UserStatus.Blocked
+        });
     }
 }
