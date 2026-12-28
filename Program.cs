@@ -33,6 +33,30 @@ builder.Services.AddHostedService<EmailBackgroundService>();
 
 var app = builder.Build();
 
+// Note: fake users can be generated with: dotnet run --launch-profile http -- --seed 20
+// Important: seeding is allowed only in Development so production data cannot be touched by accident.
+if (args.Contains("--seed"))
+{
+    if (!app.Environment.IsDevelopment())
+    {
+        Console.WriteLine("Seeding is allowed only in the Development environment.");
+        return;
+    }
+
+    var count = 20;
+    var seedIndex = Array.IndexOf(args, "--seed");
+    if (seedIndex + 1 < args.Length && int.TryParse(args[seedIndex + 1], out var parsed) && parsed > 0)
+    {
+        count = parsed;
+    }
+
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await SeedData.SeedAsync(db, count);
+    Console.WriteLine($"Seeded {count} users.");
+    return;
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -51,7 +75,14 @@ app.UseAuthorization();
 app.MapStaticAssets();
 
 // Note: simple health endpoint used to check that the deployed app is alive.
-app.MapGet("/health", () => Results.Ok("ok")).AllowAnonymous();
+app.MapGet("/health", () => Results.Text("ok")).AllowAnonymous();
+
+// Note: short lowercase URLs work directly: /register, /login, /logout, /confirm-email, /users.
+app.MapControllerRoute("register", "register", new { controller = "Account", action = "Register" });
+app.MapControllerRoute("login", "login", new { controller = "Account", action = "Login" });
+app.MapControllerRoute("logout", "logout", new { controller = "Account", action = "Logout" });
+app.MapControllerRoute("confirm-email", "confirm-email", new { controller = "Account", action = "ConfirmEmail" });
+app.MapControllerRoute("users", "users", new { controller = "Users", action = "Index" });
 
 app.MapControllerRoute(
     name: "default",

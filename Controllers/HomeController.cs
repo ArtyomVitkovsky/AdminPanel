@@ -13,7 +13,8 @@ public class HomeController : Controller
             return RedirectToAction("Index", "Users");
         }
 
-        return RedirectToAction("Login", "Account");
+        // Note: reason=signin tells the login page to explain why the user was redirected.
+        return RedirectToAction("Login", "Account", new { reason = "signin" });
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

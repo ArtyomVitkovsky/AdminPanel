@@ -79,11 +79,18 @@ public class UsersController : Controller
 
         // Note: already blocked users are left as is; the current user may block themselves too.
         var users = await _db.Users.Where(u => ids.Contains(u.Id)).ToListAsync();
+        if (users.Count == 0)
+        {
+            TempData["Warning"] = "No users were blocked. The selected users no longer exist.";
+            return RedirectToAction(nameof(Index));
+        }
+
         var toBlock = users.Where(u => u.Status != UserStatus.Blocked).ToList();
+        var skipped = users.Count - toBlock.Count;
 
         if (toBlock.Count == 0)
         {
-            TempData["Warning"] = "No users were blocked.";
+            TempData["Warning"] = $"No users were blocked. {skipped} selected user(s) are already blocked.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -93,7 +100,16 @@ public class UsersController : Controller
         }
 
         await _db.SaveChangesAsync();
-        TempData["Success"] = $"{toBlock.Count} user(s) blocked.";
+
+        if (skipped > 0)
+        {
+            TempData["Warning"] = $"{toBlock.Count} user(s) blocked. {skipped} already blocked user(s) were skipped.";
+        }
+        else
+        {
+            TempData["Success"] = $"{toBlock.Count} user(s) blocked.";
+        }
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -108,11 +124,18 @@ public class UsersController : Controller
         }
 
         var users = await _db.Users.Where(u => ids.Contains(u.Id)).ToListAsync();
+        if (users.Count == 0)
+        {
+            TempData["Warning"] = "No users were unblocked. The selected users no longer exist.";
+            return RedirectToAction(nameof(Index));
+        }
+
         var toUnblock = users.Where(u => u.Status == UserStatus.Blocked).ToList();
+        var skipped = users.Count - toUnblock.Count;
 
         if (toUnblock.Count == 0)
         {
-            TempData["Warning"] = "No users were unblocked.";
+            TempData["Warning"] = $"No users were unblocked. {skipped} selected user(s) are not blocked.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -123,7 +146,16 @@ public class UsersController : Controller
         }
 
         await _db.SaveChangesAsync();
-        TempData["Success"] = $"{toUnblock.Count} user(s) unblocked.";
+
+        if (skipped > 0)
+        {
+            TempData["Warning"] = $"{toUnblock.Count} user(s) unblocked. {skipped} user(s) were not blocked and were skipped.";
+        }
+        else
+        {
+            TempData["Success"] = $"{toUnblock.Count} user(s) unblocked.";
+        }
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -137,10 +169,11 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        var requested = ids.Distinct().Count();
         var users = await _db.Users.Where(u => ids.Contains(u.Id)).ToListAsync();
         if (users.Count == 0)
         {
-            TempData["Warning"] = "No users were deleted.";
+            TempData["Warning"] = "No users were deleted. The selected users no longer exist.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -148,7 +181,16 @@ public class UsersController : Controller
         _db.Users.RemoveRange(users);
         await _db.SaveChangesAsync();
 
-        TempData["Success"] = $"{users.Count} user(s) deleted.";
+        var missing = requested - users.Count;
+        if (missing > 0)
+        {
+            TempData["Warning"] = $"{users.Count} user(s) deleted. {missing} user(s) were not found.";
+        }
+        else
+        {
+            TempData["Success"] = $"{users.Count} user(s) deleted.";
+        }
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -162,25 +204,49 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        var requested = ids.Distinct().Count();
         var users = await _db.Users.Where(u => ids.Contains(u.Id)).ToListAsync();
+        if (users.Count == 0)
+        {
+            TempData["Warning"] = "No unverified users were deleted. The selected users no longer exist.";
+            return RedirectToAction(nameof(Index));
+        }
 
         // IMPORTANT: only selected users with status Unverified are deleted.
         // NOTE: selected Active/Blocked users are skipped and left untouched.
         var unverified = users.Where(u => u.Status == UserStatus.Unverified).ToList();
         var skipped = users.Count - unverified.Count;
+        var missing = requested - users.Count;
 
         if (unverified.Count == 0)
         {
-            TempData["Warning"] = $"No unverified users were deleted. {skipped} user(s) were skipped.";
+            var message = $"No unverified users were deleted. {skipped} user(s) were skipped.";
+            if (missing > 0)
+            {
+                message += $" {missing} user(s) were not found.";
+            }
+
+            TempData["Warning"] = message;
             return RedirectToAction(nameof(Index));
         }
 
         _db.Users.RemoveRange(unverified);
         await _db.SaveChangesAsync();
 
-        if (skipped > 0)
+        if (skipped > 0 || missing > 0)
         {
-            TempData["Warning"] = $"{unverified.Count} unverified user(s) deleted. {skipped} user(s) were skipped.";
+            var message = $"{unverified.Count} unverified user(s) deleted.";
+            if (skipped > 0)
+            {
+                message += $" {skipped} user(s) were skipped.";
+            }
+
+            if (missing > 0)
+            {
+                message += $" {missing} user(s) were not found.";
+            }
+
+            TempData["Warning"] = message;
         }
         else
         {

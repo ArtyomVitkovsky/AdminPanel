@@ -63,7 +63,7 @@ public class AccountController : Controller
         {
             await _db.SaveChangesAsync();
 
-            var link = $"{_emailOptions.PublicBaseUrl.TrimEnd('/')}/Account/ConfirmEmail?token={user.VerificationToken}";
+            var link = $"{_emailOptions.PublicBaseUrl.TrimEnd('/')}/confirm-email?token={user.VerificationToken}";
             _emailQueue.Enqueue(EmailTemplates.Confirmation(user.Email, user.Name, link));
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
@@ -78,14 +78,23 @@ public class AccountController : Controller
 
     [HttpGet]
     [AllowAnonymous]
-    public IActionResult Login(string? reason = null)
+    public IActionResult Login(string? reason = null, string? returnUrl = null)
     {
+        // Note: explain why the user was redirected to the login page.
         if (reason == "inactive")
         {
             TempData["Warning"] = "Your account was blocked or deleted. Please sign in again";
         }
+        else if (reason == "signin")
+        {
+            TempData["Warning"] = "Please sign in to continue.";
+        }
+        else if (!string.IsNullOrWhiteSpace(returnUrl))
+        {
+            TempData["Warning"] = "Please sign in to access that page.";
+        }
 
-        return View(new LoginViewModel());
+        return View(new LoginViewModel { ReturnUrl = returnUrl });
     }
 
     [HttpPost]
@@ -139,6 +148,12 @@ public class AccountController : Controller
             CookieAuthenticationDefaults.AuthenticationScheme,
             new ClaimsPrincipal(identity),
             props);
+
+        // Note: if the user came from a protected page, return them to that local URL.
+        if (!string.IsNullOrWhiteSpace(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
+        {
+            return Redirect(model.ReturnUrl);
+        }
 
         return RedirectToAction("Index", "Users");
     }

@@ -14,4 +14,7 @@ public class LoginViewModel
 
     [Display(Name = "Remember me")]
     public bool RememberMe { get; set; }
+
+    // Note: filled when the user is redirected to the login page from a protected page.
+    public string? ReturnUrl { get; set; }
 }
