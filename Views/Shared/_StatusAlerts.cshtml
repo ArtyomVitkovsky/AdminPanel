@@ -1,8 +1,8 @@
 @if (TempData["Success"] is string success)
 {
-    <div class="alert alert-scuccess alert-dismissible fade show" role="alert">
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
         @success
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" />
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 }
 
@@ -10,13 +10,14 @@
 {
     <div class="alert alert-warning alert-dismissible fade show" role="alert">
         @warning
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" />
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 }
+
 @if (TempData["Error"] is string error)
 {
     <div class="alert alert-danger alert-dismissible fade show" role="alert">
         @error
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" />
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 }

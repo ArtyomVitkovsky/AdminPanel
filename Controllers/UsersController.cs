@@ -66,4 +66,126 @@ public class UsersController : Controller
             Dir = ascending ? "asc" : "desc"
         });
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Block(Guid[]? ids)
+    {
+        if (ids is null || ids.Length == 0)
+        {
+            TempData["Warning"] = "No users selected.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var users = await _db.Users.Where(u => ids.Contains(u.Id)).ToListAsync();
+        var toBlock = users.Where(u => u.Status != UserStatus.Blocked).ToList();
+
+        if (toBlock.Count == 0)
+        {
+            TempData["Warning"] = "No users were blocked.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        foreach (var user in toBlock)
+        {
+            user.Status = UserStatus.Blocked;
+        }
+
+        await _db.SaveChangesAsync();
+        TempData["Success"] = $"{toBlock.Count} user(s) blocked.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Unblock(Guid[]? ids)
+    {
+        if (ids is null || ids.Length == 0)
+        {
+            TempData["Warning"] = "No users selected.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var users = await _db.Users.Where(u => ids.Contains(u.Id)).ToListAsync();
+        var toUnblock = users.Where(u => u.Status == UserStatus.Blocked).ToList();
+
+        if (toUnblock.Count == 0)
+        {
+            TempData["Warning"] = "No users were unblocked.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        foreach (var user in toUnblock)
+        {
+            // NOTE: restore Active if the email was confirmed, otherwise Unverified.
+            user.Status = user.EmailVerifiedAt != null ? UserStatus.Active : UserStatus.Unverified;
+        }
+
+        await _db.SaveChangesAsync();
+        TempData["Success"] = $"{toUnblock.Count} user(s) unblocked.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(Guid[]? ids)
+    {
+        if (ids is null || ids.Length == 0)
+        {
+            TempData["Warning"] = "No users selected.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var users = await _db.Users.Where(u => ids.Contains(u.Id)).ToListAsync();
+        if (users.Count == 0)
+        {
+            TempData["Warning"] = "No users were deleted.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        // IMPORTANT: deleted users are physically removed from the database, not marked.
+        _db.Users.RemoveRange(users);
+        await _db.SaveChangesAsync();
+
+        TempData["Success"] = $"{users.Count} user(s) deleted.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteUnverified(Guid[]? ids)
+    {
+        if (ids is null || ids.Length == 0)
+        {
+            TempData["Warning"] = "No users selected.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var users = await _db.Users.Where(u => ids.Contains(u.Id)).ToListAsync();
+
+        // IMPORTANT: only selected users with status Unverified are deleted.
+        // NOTE: selected Active/Blocked users are skipped and left untouched.
+        var unverified = users.Where(u => u.Status == UserStatus.Unverified).ToList();
+        var skipped = users.Count - unverified.Count;
+
+        if (unverified.Count == 0)
+        {
+            TempData["Warning"] = $"No unverified users were deleted. {skipped} user(s) were skipped.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        _db.Users.RemoveRange(unverified);
+        await _db.SaveChangesAsync();
+
+        if (skipped > 0)
+        {
+            TempData["Warning"] = $"{unverified.Count} unverified user(s) deleted. {skipped} user(s) were skipped.";
+        }
+        else
+        {
+            TempData["Success"] = $"{unverified.Count} unverified user(s) deleted.";
+        }
+
+        return RedirectToAction(nameof(Index));
+    }
 }
