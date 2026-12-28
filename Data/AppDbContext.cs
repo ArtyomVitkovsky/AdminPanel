@@ -20,6 +20,9 @@ public class AppDbContext : DbContext
 
     }
 
+    // Important: the unique index below is created in the database itself,
+    // so Email uniqueness is guaranteed even for concurrent inserts.
+    // Note: the primary key on Id is a separate index.
     private void BuildUserModel(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<User>()

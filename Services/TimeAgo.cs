@@ -2,6 +2,8 @@ namespace Task_5.Services;
 
 public static class TimeAgo
 {
+    // Note: returns a human-readable relative time for the "Last seen" column.
+    // Important: the input must be in UTC; the exact date is shown in a tooltip.
     public static string Format(DateTime? utc)
     {
         if (utc is null)
@@ -44,6 +46,7 @@ public static class TimeAgo
         return Plural((int)(span.TotalDays / 365), "year");
     }
 
+    // Nota bene: simple English pluralization is enough for this table.
     private static string Plural(int value, string unit)
     {
         var suffix = value == 1 ? string.Empty : "s";

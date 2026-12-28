@@ -56,6 +56,8 @@ public class AccountController : Controller
         };
         user.PasswordHash = _hasher.HashPassword(user, model.Password);
 
+        // Important: duplicate emails are rejected by the database unique index (SQLSTATE 23505).
+        // Note: the user is created immediately and the confirmation email is queued in the background.
         _db.Users.Add(user);
         try
         {
@@ -112,6 +114,7 @@ public class AccountController : Controller
             return View(model);
         }
 
+        // Important: blocked users cannot sign in, but unverified users can.
         if (user.Status == UserStatus.Blocked)
         {
             ModelState.AddModelError(string.Empty, "Your account is blocked. Please contact an administrator.");
@@ -173,6 +176,8 @@ public class AccountController : Controller
 
         user.EmailVerifiedAt ??= DateTime.UtcNow;
 
+        // Note: clicking the link changes Unverified to Active, but Blocked stays Blocked.
+        // Nota bene: the token is cleared after use so the link cannot be reused.
         string message;
         if (user.Status == UserStatus.Blocked)
         {

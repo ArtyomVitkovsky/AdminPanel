@@ -77,6 +77,7 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        // Note: already blocked users are left as is; the current user may block themselves too.
         var users = await _db.Users.Where(u => ids.Contains(u.Id)).ToListAsync();
         var toBlock = users.Where(u => u.Status != UserStatus.Blocked).ToList();
 

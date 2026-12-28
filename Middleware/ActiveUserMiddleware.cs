@@ -61,6 +61,8 @@ public sealed class ActiveUserMiddleware
             .Select(u => new { u.Status, u.LastSeenAt })
             .FirstOrDefaultAsync(context.RequestAborted);
 
+            // Important: requirement #5 - a blocked or deleted user is signed out and redirected to Login.
+            // Note: Unverified users are allowed to use the application.
             if (userInfo is null || userInfo.Status == UserStatus.Blocked)
             {
                 _logger.LogInformation("User {UserId} is missing or blocked; signing out.", id);
@@ -69,6 +71,7 @@ public sealed class ActiveUserMiddleware
                 return;
             }
 
+            // Nota bene: LastSeenAt is updated at most once per minute to avoid a write on every request.
             var now = DateTime.UtcNow;
             if (userInfo.LastSeenAt is null || now - userInfo.LastSeenAt.Value > TimeSpan.FromMinutes(1))
             {
@@ -80,6 +83,7 @@ public sealed class ActiveUserMiddleware
         await _next(context);
     }
 
+    // Note: clears the auth cookie and redirects to the login page with a reason flag.
     private static async Task RedirectToLoginAsync(HttpContext context)
     {
         await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

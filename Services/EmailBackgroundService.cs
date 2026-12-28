@@ -23,6 +23,8 @@ public sealed class EmailBackgroundService : BackgroundService
     }
 
 
+    // Important: emails are sent outside the HTTP request, so registration is not delayed by SMTP.
+    // Note: errors are logged and never stop the background service.
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await foreach (var message in _queue.ReadAllAsync(stoppingToken))
@@ -43,6 +45,8 @@ public sealed class EmailBackgroundService : BackgroundService
         }
     }
 
+    // Note: uses Gmail SMTP over STARTTLS (port 587).
+    // Nota bene: if credentials are not configured, the email body is written to the log for local testing.
     private async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(_options.Address) || string.IsNullOrWhiteSpace(_options.AppPassword))

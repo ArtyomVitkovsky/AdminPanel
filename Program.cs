@@ -50,6 +50,9 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 
+// Note: simple health endpoint used to check that the deployed app is alive.
+app.MapGet("/health", () => Results.Ok("ok")).AllowAnonymous();
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
