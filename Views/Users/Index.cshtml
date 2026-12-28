@@ -1,0 +1,87 @@
+@model UsersIndexViewModel
+@{
+    ViewData["Title"] = "Users";
+}
+
+<h1 class="h4 mb-3">Users</h1>
+
+<div class="table-responsive">
+    <table class="table table-hover table-bordered align-middle bg-white mb-0" id="usersTable">
+        <thead class="table-light">
+            <tr>
+                <th style="width: 44px;" class="text-center">
+                    <input class="form-check-input" type="checkbox" id="selectAll" aria-label="Select all users" />
+                </th>
+                <th>
+                    <a class="text-decoration-none text-reset" asp-action="Index" asp-route-sort="name"
+                    asp-route-dir="@Model.NextDir("name")">
+                        Name <i class="bi @Model.SortArrow("name")"></i>
+                    </a>
+                </th>
+                <th>
+                    <a class="text-decoration-none text-reset" asp-action="Index" asp-route-sort="email"
+                    asp-route-dir="@Model.NextDir("email")">
+                        Email <i class="bi @Model.SortArrow("email")"></i>
+                    </a>
+                </th>
+                <th style="width: 150px;">
+                    <a class="text-decoration-none text-reset" asp-action="Index" asp-route-sort="status"
+                    asp-route-dir="@Model.NextDir("status")">
+                        Status <i class="bi @Model.SortArrow("status")"></i>
+                    </a>
+                </th>
+                <th style="width: 220px;">
+                    <a class="text-decoration-none text-reset" asp-action="Index" asp-route-sort="lastseen"
+                    asp-route-dir="@Model.NextDir("lastseen")">
+                        Last seen <i class="bi @Model.SortArrow("lastseen")"></i>
+                    </a>
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Users.Count == 0)
+            {
+                <tr>
+                    <td colspan="5" class="text-center text-muted py-3">No users found</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var user in Model.Users)
+                {
+                    var badgeClass = user.Status switch
+                    {
+                        UserStatus.Active => "text-bg-success",
+                        UserStatus.Blocked => "text-bg-danger",
+                        _ => "text-bg-warning"
+                    };
+                    var seenTitle = user.LastSeenAt?.ToLocalTime().ToString("g") ?? "Never";
+
+                    <tr>
+                        <td class="text-center">
+                            <input class="form-check-input" type="checkbox" name="ids" value="@user.Id"
+                                   aria-label="Select @user.Name" />
+                        </td>
+                        <td>@user.Name</td>
+                        <td>@user.Email</td>
+                        <td>
+                            <span class="badge @badgeClass">@user.Status</span>
+                        </td>
+                        <td>
+                            <span data-bs-toggle="tooltip" title="@seenTitle">
+                                @TimeAgo.Format(user.LastSeenAt)
+                            </span>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-bs-toggle="tooltip"]')
+            .forEach(function (el) { new bootstrap.Tooltip(el); });
+    </script>
+}
