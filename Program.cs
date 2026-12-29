@@ -57,6 +57,16 @@ if (args.Contains("--seed"))
     return;
 }
 
+// Note: on the first production deploy set Database__MigrateOnStartup=true and the app
+// will create/update the database schema automatically using EF Core migrations.
+// Nota bene: migrations are idempotent, already applied ones are skipped.
+if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");

@@ -63,7 +63,17 @@ public class AccountController : Controller
         {
             await _db.SaveChangesAsync();
 
-            var link = $"{_emailOptions.PublicBaseUrl.TrimEnd('/')}/confirm-email?token={user.VerificationToken}";
+            // Note: use the configured public URL; if it still points to localhost on a real host,
+            // fall back to the current request host so confirmation links work after deployment.
+            var baseUrl = _emailOptions.PublicBaseUrl;
+            if (string.IsNullOrWhiteSpace(baseUrl) ||
+                (!Request.Host.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) &&
+                 baseUrl.Contains("localhost", StringComparison.OrdinalIgnoreCase)))
+            {
+                baseUrl = $"{Request.Scheme}://{Request.Host}";
+            }
+
+            var link = $"{baseUrl.TrimEnd('/')}/confirm-email?token={user.VerificationToken}";
             _emailQueue.Enqueue(EmailTemplates.Confirmation(user.Email, user.Name, link));
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" })
